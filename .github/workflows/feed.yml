@@ -1,0 +1,43 @@
+name: Wealth feed
+
+on:
+  schedule:
+    - cron: "30 22 * * 1-5"   # after US market close, weekdays, UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Run tests
+        run: python3 -m unittest discover -s Feed -p 'test_*.py'
+      - name: Build feed
+        # Offline until a licensed share-price source is chosen: publishes the anchor figures as they are.
+        run: python3 Feed/build_feed.py --offline --out Feed/out/wealth.json
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: Feed/out
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
