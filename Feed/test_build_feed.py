@@ -60,7 +60,8 @@ class FallbackTests(unittest.TestCase):
         out = build([person(ticker=None, tickerShare=None)], lambda t: self.fail("called"))
         self.assertEqual(out["people"][0]["netWorth"], 100_000_000_000)
         self.assertEqual(out["people"][0]["perSecond"], 0)
-        self.assertEqual(out["asOf"], TODAY.isoformat())
+        # No prices: the figures are as of their anchor date, not the day the job ran.
+        self.assertEqual(out["asOf"], "2026-10-01")
 
     def test_failed_fetch_keeps_anchor_and_warns(self):
         warnings = []
@@ -79,6 +80,14 @@ class FallbackTests(unittest.TestCase):
     def test_offline(self):
         out = build([person()], None)
         self.assertEqual(out["people"][0]["netWorth"], 100_000_000_000)
+
+    def test_offline_date_is_newest_anchor(self):
+        out = build([person(id="a", anchorDate="2026-01-15"), person(id="b", anchorDate="2026-11-01")], None)
+        self.assertEqual(out["asOf"], "2026-11-01")
+
+    def test_date_never_after_today(self):
+        out = build([person(anchorDate="2027-01-01")], None)
+        self.assertEqual(out["asOf"], TODAY.isoformat())
 
     def test_ranking(self):
         people = [person(id="x", anchorNetWorth=10, ticker=None, tickerShare=None),

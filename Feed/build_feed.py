@@ -109,9 +109,11 @@ def build(people, price_fn=None, today=None, warn=None):
     cache = {}
     entries = []
     latest_dates = []
+    anchor_dates = []
     for p in people:
         anchor = float(p["anchorNetWorth"])
         anchor_date = p["_anchorDate"] if "_anchorDate" in p else dt.date.fromisoformat(p["anchorDate"])
+        anchor_dates.append(anchor_date)
         ticker = p.get("ticker")
         share = p.get("tickerShare") or 0.0
         net = anchor
@@ -141,7 +143,16 @@ def build(people, price_fn=None, today=None, warn=None):
         as_of_for_person = rows[-1][0] if rows else None
         entries.append((p, net, rows, as_of_for_person, anchor_date))
 
-    as_of = max(latest_dates) if latest_dates else today
+    # The date the figures actually describe: the newest share price used, or, with no prices
+    # (offline, or every fetch failed), the newest anchor figure. Never the run date, which
+    # would make months-old figures look current. Never later than today either.
+    if latest_dates:
+        as_of = max(latest_dates)
+    elif anchor_dates:
+        as_of = max(anchor_dates)
+    else:
+        as_of = today
+    as_of = min(as_of, today)
     out = []
     for p, net, rows, _, anchor_date in entries:
         per_second = 0.0
